@@ -1,0 +1,10 @@
+{
+    "name": "Backrooms_Load_Fix",
+    "version_number": "1.0.1",
+    "website_url": "https://github.com/largoz/BackroomsLoadFix",
+    "description": "Temporary, unofficial fix for Rogue's Backrooms: stops the level from failing to load and dropping you to the main menu. Armed only for Backrooms 1.1.9 and older; turns itself off on newer versions. Host-only.",
+    "dependencies": [
+        "BepInEx-BepInExPack-5.4.2305",
+        "Rogue-Backrooms-1.1.9"
+    ]
+}
