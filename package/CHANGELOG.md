@@ -1,3 +1,7 @@
+## 1.0.2
+
+- Fixes the minimap on Backrooms: valuables you look at are marked on it again. Backrooms 1.1.9 leaves invisible editor boxes ("Valuable Visualizer") around every valuable, and they made the game think something always blocked the view. The mod switches their colliders off when the level loads. Turn it off with `FixMinimap = false`.
+
 ## 1.0.1
 
 - Added a link to the source code on GitHub. The fix itself is unchanged.

@@ -1,8 +1,8 @@
 {
     "name": "Backrooms_Load_Fix",
-    "version_number": "1.0.1",
+    "version_number": "1.0.2",
     "website_url": "https://github.com/largoz/BackroomsLoadFix",
-    "description": "Temporary, unofficial fix for Rogue's Backrooms: stops the level from failing to load and dropping you to the main menu. Armed only for Backrooms 1.1.9 and older; turns itself off on newer versions. Host-only.",
+    "description": "Unofficial fixes for Rogue's Backrooms: the level no longer fails to load, and valuables you look at show up on the minimap again. The load fix is armed only for Backrooms 1.1.9 and older.",
     "dependencies": [
         "BepInEx-BepInExPack-5.4.2305",
         "Rogue-Backrooms-1.1.9"

@@ -1,4 +1,5 @@
-// Checks the Backrooms version gate on planted manifests and on the real installed one (path as argument).
+// Checks the Backrooms version gate on planted manifests and on the real installed one (path as argument),
+// and which colliders the minimap fix switches off.
 using System;
 using System.IO;
 using BackroomsLoadFix;
@@ -17,6 +18,14 @@ static class Program
         Console.WriteLine((ok ? "ok   " : "FAIL ") + label + ": version=" + gotText + " broken=" + (gotBroken?.ToString() ?? "-"));
     }
 
+    static void Visualizer(string label, string name, string tag, bool trigger, bool expected)
+    {
+        bool got = ValuableVisualizers.IsVisualizer(name, tag, trigger);
+        bool ok = got == expected;
+        if (!ok) failures++;
+        Console.WriteLine((ok ? "ok   " : "FAIL ") + label + ": switched off=" + got);
+    }
+
     static string Manifest(string name, string version) =>
         "{\n    \"name\": \"" + name + "\",\n    \"version_number\": \"" + version + "\",\n    \"dependencies\": []\n}";
 
@@ -31,6 +40,15 @@ static class Program
         Expect("no version field", "{\"name\": \"Backrooms\"}", null, null);
         Expect("compact json", "{\"name\":\"Backrooms\",\"version_number\":\"1.1.9\"}", "1.1.9", true);
         Expect("null text", null, null, null);
+        // The names and tag measured in the game on 2026-11-27.
+        Visualizer("Small visualizer", "Valuable Visualizer - Small", "EditorOnly", true, true);
+        Visualizer("Medium visualizer", "Valuable Visualizer - Medium", "EditorOnly", true, true);
+        Visualizer("same name, normal tag", "Valuable Visualizer - Small", "Untagged", true, false);
+        Visualizer("same name, solid collider", "Valuable Visualizer - Small", "EditorOnly", false, false);
+        Visualizer("other EditorOnly trigger", "Room Volume", "EditorOnly", true, false);
+        Visualizer("a valuable", "Valuable Pizza Box", "Phys Grab Object", false, false);
+        Visualizer("lower-case name", "valuable visualizer - small", "EditorOnly", true, false);
+        Visualizer("null name", null, "EditorOnly", true, false);
         if (args.Length > 0)
             Expect("installed " + args[0], File.ReadAllText(args[0]), "1.1.9", true);
         Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");

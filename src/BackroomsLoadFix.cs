@@ -1,6 +1,6 @@
-// Backrooms Load Fix — temporary, unofficial fix for Rogue's Backrooms level on R.E.P.O.
+// Backrooms Load Fix — temporary, unofficial fixes for Rogue's Backrooms level on R.E.P.O.
 //
-// Cause: while a level loads, the host places the first enemies as far as possible from the truck and reads
+// 1. Loading. Cause: while a level loads, the host places the first enemies as far as possible from the truck and reads
 // LevelGenerator.LevelPathTruck for that. Backrooms 1.1.9 registers no LevelPoint with Truck = true on the
 // current game version, so EnemyDirector.FirstSpawnPointAdd throws a NullReferenceException and the game
 // aborts the level load to the main menu ("level loading failed on this machine...").
@@ -11,6 +11,10 @@
 // The fix exists until Rogue fixes Backrooms: it is armed only for Backrooms versions up to
 // BackroomsVersion.LastBroken. The version comes from the package's manifest.json next to Backrooms.dll, because
 // the DLL's own BepInPlugin version is not kept in step (Backrooms 1.1.9 reports itself as 1.1.6).
+//
+// 2. Minimap: valuables are never marked on it, because editor helper colliders block the game's line-of-sight check
+// (see ValuableVisualizers.cs). Fix: when the Backrooms level has finished generating, switch those colliders off.
+// This part does not depend on the Backrooms version: where there are no such colliders it finds nothing.
 using System;
 using System.IO;
 using System.Linq;
@@ -29,7 +33,7 @@ namespace BackroomsLoadFix
     {
         public const string Guid = "repo.backroomsloadfix";
         public const string Name = "Backrooms Load Fix";
-        public const string Version = "1.0.1";
+        public const string Version = "1.0.2";
 
         private const string BackroomsLevelName = "Level - Backrooms";
         private const string BackroomsDllName = "Backrooms.dll";
@@ -37,6 +41,7 @@ namespace BackroomsLoadFix
         private static ManualLogSource log;
         private static FieldInfo fieldInStartRoom;
         private static ConfigEntry<bool> applyOnNewerBackrooms;
+        private static ConfigEntry<bool> fixMinimap;
         private static bool? armed;
 
         private void Awake()
@@ -46,14 +51,51 @@ namespace BackroomsLoadFix
                 "The fix is armed only for Backrooms " + BackroomsVersion.LastBroken + " and older. On a newer Backrooms it " +
                 "assumes the author fixed the level and stays off. Set this to true if a newer Backrooms still drops you to " +
                 "the main menu while loading.");
+            fixMinimap = Config.Bind("Minimap", "FixMinimap", true,
+                "Switch off the invisible editor boxes (\"Valuable Visualizer\") that Backrooms leaves around every valuable. " +
+                "They stop the game from marking valuables you look at on the minimap. Works on any Backrooms version.");
             fieldInStartRoom = AccessTools.Field(typeof(LevelPoint), "inStartRoom");
+            var harmony = new Harmony(Guid);
             MethodInfo target = AccessTools.Method(typeof(EnemyDirector), "FirstSpawnPointAdd");
             if (target == null)
+                log.LogWarning("EnemyDirector.FirstSpawnPointAdd not found in this game version; the load fix is inactive.");
+            else
+                harmony.Patch(target, prefix: new HarmonyMethod(typeof(Plugin), nameof(FirstSpawnPointAddPrefix)));
+            MethodInfo levelReady = AccessTools.Method(typeof(SemiFunc), nameof(SemiFunc.OnLevelGenDone));
+            if (levelReady == null)
+                log.LogWarning("SemiFunc.OnLevelGenDone not found in this game version; the minimap fix is inactive.");
+            else
+                harmony.Patch(levelReady, postfix: new HarmonyMethod(typeof(Plugin), nameof(LevelReadyPostfix)));
+        }
+
+        private static string CurrentLevelName() =>
+            RunManager.instance != null && RunManager.instance.levelCurrent != null ? RunManager.instance.levelCurrent.name : null;
+
+        // Runs on every machine when a level has finished generating; discovery is checked by each player's own game.
+        // An exception here would surface in the game's level load and abort it, so none may escape.
+        private static void LevelReadyPostfix()
+        {
+            try { SwitchOffVisualizers(); }
+            catch (Exception e) { log.LogError("Minimap fix failed, the level is unaffected: " + e); }
+        }
+
+        private static void SwitchOffVisualizers()
+        {
+            if (!fixMinimap.Value || CurrentLevelName() != BackroomsLevelName) return;
+            int switchedOff = 0, otherEditorOnly = 0;
+            foreach (Collider c in UnityEngine.Object.FindObjectsByType<Collider>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                log.LogWarning("EnemyDirector.FirstSpawnPointAdd not found in this game version; the fix is inactive.");
-                return;
+                if (ValuableVisualizers.IsVisualizer(c.name, c.tag, c.isTrigger))
+                {
+                    if (!c.enabled) continue;
+                    c.enabled = false;
+                    switchedOff++;
+                }
+                else if (c.CompareTag(ValuableVisualizers.EditorOnlyTag))
+                    otherEditorOnly++;
             }
-            new Harmony(Guid).Patch(target, prefix: new HarmonyMethod(typeof(Plugin), nameof(FirstSpawnPointAddPrefix)));
+            log.LogInfo("Minimap: switched off " + switchedOff + " '" + ValuableVisualizers.NamePrefix + "' editor colliders on Backrooms" +
+                        (otherEditorOnly > 0 ? "; left " + otherEditorOnly + " other EditorOnly colliders alone" : "") + ".");
         }
 
         // Start runs after every plugin's Awake, so the Backrooms plugin is known by now.
@@ -122,9 +164,7 @@ namespace BackroomsLoadFix
         {
             LevelGenerator generator = LevelGenerator.Instance;
             if (generator == null || generator.LevelPathTruck != null || generator.LevelPathPoints == null) return;
-            string level = RunManager.instance != null && RunManager.instance.levelCurrent != null
-                ? RunManager.instance.levelCurrent.name
-                : null;
+            string level = CurrentLevelName();
             if (level != BackroomsLevelName || !IsArmed()) return;
 
             Vector3? anchor = TruckSafetySpawnPoint.instance != null

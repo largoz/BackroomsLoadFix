@@ -17,6 +17,7 @@ PACKAGE = ROOT / "package"
 DLL = ROOT / "build" / "BackroomsLoadFix.dll"
 DLL_IN_ZIP = "BepInEx/plugins/BackroomsLoadFix/BackroomsLoadFix.dll"
 SOURCE = ROOT / "src" / "BackroomsLoadFix.cs"
+PROJECT = ROOT / "src" / "BackroomsLoadFix.csproj"
 MAX_DESCRIPTION = 250
 ICON_SIZE = (256, 256)
 
@@ -47,6 +48,9 @@ def check():
     source_version = re.search(r'Version = "([^"]+)"', SOURCE.read_text(encoding="utf-8"))
     if not source_version or source_version.group(1) != manifest.get("version_number"):
         errors.append("manifest version_number does not match Plugin.Version in the source")
+    project_version = re.search(r"<Version>([^<]+)</Version>", PROJECT.read_text(encoding="utf-8"))
+    if not project_version or project_version.group(1) != manifest.get("version_number"):
+        errors.append("manifest version_number does not match <Version> in src/BackroomsLoadFix.csproj")
     for name in ("icon.png", "README.md", "CHANGELOG.md"):
         if not (PACKAGE / name).is_file():
             errors.append(f"missing package/{name}")
