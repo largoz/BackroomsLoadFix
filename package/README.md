@@ -32,6 +32,10 @@ The game marks a valuable on the minimap when you look at it and nothing stands 
 
 This part works on any Backrooms version. To turn it off, set `FixMinimap = false`.
 
+## Settings
+
+Both settings are in `BepInEx/config/repo.backroomsloadfix.cfg`. With [REPOConfig](https://thunderstore.io/c/repo/p/REPOModding/REPOConfig/) installed they are also in the game's Mods menu, and changes there apply without restarting the game.
+
 ## Install
 
 Only the host needs it for loading. The minimap fix works for each player who has the mod. Tested in single player with Backrooms 1.1.9 and BepInExPack 5.4.2305 on the R.E.P.O. build of 27 November 2026.

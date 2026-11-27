@@ -16,6 +16,7 @@
 // (see ValuableVisualizers.cs). Fix: when the Backrooms level has finished generating, switch those colliders off.
 // This part does not depend on the Backrooms version: where there are no such colliders it finds nothing.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -33,7 +34,7 @@ namespace BackroomsLoadFix
     {
         public const string Guid = "repo.backroomsloadfix";
         public const string Name = "Backrooms Load Fix";
-        public const string Version = "1.0.2";
+        public const string Version = "1.0.3";
 
         private const string BackroomsLevelName = "Level - Backrooms";
         private const string BackroomsDllName = "Backrooms.dll";
@@ -43,6 +44,7 @@ namespace BackroomsLoadFix
         private static ConfigEntry<bool> applyOnNewerBackrooms;
         private static ConfigEntry<bool> fixMinimap;
         private static bool? armed;
+        private static readonly List<Collider> switchedOffColliders = new List<Collider>();
 
         private void Awake()
         {
@@ -54,6 +56,9 @@ namespace BackroomsLoadFix
             fixMinimap = Config.Bind("Minimap", "FixMinimap", true,
                 "Switch off the invisible editor boxes (\"Valuable Visualizer\") that Backrooms leaves around every valuable. " +
                 "They stop the game from marking valuables you look at on the minimap. Works on any Backrooms version.");
+            // In-game config menus (REPOConfig) set values while the game runs: apply them without a restart.
+            applyOnNewerBackrooms.SettingChanged += (sender, args) => { armed = null; IsArmed(); };
+            fixMinimap.SettingChanged += (sender, args) => OnFixMinimapChanged();
             fieldInStartRoom = AccessTools.Field(typeof(LevelPoint), "inStartRoom");
             var harmony = new Harmony(Guid);
             MethodInfo target = AccessTools.Method(typeof(EnemyDirector), "FirstSpawnPointAdd");
@@ -79,9 +84,36 @@ namespace BackroomsLoadFix
             catch (Exception e) { log.LogError("Minimap fix failed, the level is unaffected: " + e); }
         }
 
+        // FixMinimap changed in game: act on the Backrooms level that is loaded now, if any.
+        private static void OnFixMinimapChanged()
+        {
+            try
+            {
+                if (CurrentLevelName() != BackroomsLevelName || !LevelGenerator.Instance || !LevelGenerator.Instance.Generated)
+                    return;
+                if (fixMinimap.Value) SwitchOffVisualizers();
+                else SwitchVisualizersBackOn();
+            }
+            catch (Exception e) { log.LogError("Minimap fix failed to apply the new setting: " + e); }
+        }
+
+        private static void SwitchVisualizersBackOn()
+        {
+            int back = 0;
+            foreach (Collider c in switchedOffColliders)
+            {
+                if (!c) continue;
+                c.enabled = true;
+                back++;
+            }
+            switchedOffColliders.Clear();
+            log.LogInfo("Minimap: FixMinimap turned off; switched " + back + " editor colliders back on.");
+        }
+
         private static void SwitchOffVisualizers()
         {
             if (!fixMinimap.Value || CurrentLevelName() != BackroomsLevelName) return;
+            switchedOffColliders.RemoveAll(c => !c);   // the previous level's are destroyed with it
             int switchedOff = 0, otherEditorOnly = 0;
             foreach (Collider c in UnityEngine.Object.FindObjectsByType<Collider>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
@@ -89,6 +121,7 @@ namespace BackroomsLoadFix
                 {
                     if (!c.enabled) continue;
                     c.enabled = false;
+                    switchedOffColliders.Add(c);
                     switchedOff++;
                 }
                 else if (c.CompareTag(ValuableVisualizers.EditorOnlyTag))

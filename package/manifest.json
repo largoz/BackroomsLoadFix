@@ -1,6 +1,6 @@
 {
     "name": "Backrooms_Load_Fix",
-    "version_number": "1.0.2",
+    "version_number": "1.0.3",
     "website_url": "https://github.com/largoz/BackroomsLoadFix",
     "description": "Unofficial fixes for Rogue's Backrooms: the level no longer fails to load, and valuables you look at show up on the minimap again. The load fix is armed only for Backrooms 1.1.9 and older.",
     "dependencies": [

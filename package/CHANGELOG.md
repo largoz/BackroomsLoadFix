@@ -1,3 +1,7 @@
+## 1.0.3
+
+- Settings changed while the game is running, for example in REPOConfig's in-game Mods menu, now take effect at once. Turning `Fix Minimap` off or on applies to the Backrooms level you are in. `Apply On Newer Backrooms` applies from the next level load.
+
 ## 1.0.2
 
 - Fixes the minimap on Backrooms: valuables you look at are marked on it again. Backrooms 1.1.9 leaves invisible editor boxes ("Valuable Visualizer") around every valuable, and they made the game think something always blocked the view. The mod switches their colliders off when the level loads. Turn it off with `FixMinimap = false`.
